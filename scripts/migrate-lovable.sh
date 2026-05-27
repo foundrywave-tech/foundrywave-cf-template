@@ -100,15 +100,16 @@ PROJECT_NAME="${PROJECT_NAME_OVERRIDE:-$REPO_BASENAME}"
 # Secrets dir is keyed by the GitHub repo name so it stays stable even if the
 # Cloudflare project gets renamed later.
 SECRETS_DIR="$SECRETS_BASE/$REPO_BASENAME"
-SENDER_DOMAIN="notify.$DOMAIN"
-SENDER_EMAIL="noreply@$SENDER_DOMAIN"
+# SENDER_DOMAIN is resolved after the MailChannels DNS step — it picks the
+# apex when an existing MailChannels setup is detected there, otherwise the
+# notify.<domain> subdomain. Placeholder echoed below is the likely outcome.
 SITE_URL="https://$DOMAIN"
 
 echo "============================================================"
 echo "  CF project:     $PROJECT_NAME$([[ "$PROJECT_NAME" != "$REPO_BASENAME" ]] && echo "  (override; repo basename: $REPO_BASENAME)")"
 echo "  Repo:           $REPO_PATH"
 echo "  Domain:         $DOMAIN"
-echo "  Sender domain:  $SENDER_DOMAIN"
+echo "  Sender domain:  (detected after DNS step)"
 echo "  Admin email:    $ADMIN_EMAIL"
 echo "  Site name:      $SITE_NAME"
 echo "  Secrets dir:    $SECRETS_DIR"
@@ -118,6 +119,19 @@ echo
 # 0. Preflight
 echo "[0/8] Preflight: checking DNS..."
 "$TEMPLATE_DIR/scripts/preflight-dns.sh" "$DOMAIN"
+
+# 0b. MailChannels DNS — runs early so SENDER_DOMAIN is known for wrangler.toml.
+# The script detects an existing apex MailChannels setup and reuses it; otherwise
+# provisions the notify.<domain> subdomain.
+echo "[0b/8] Generating DKIM and writing MailChannels DNS records..."
+MC_OUTPUT="$("$TEMPLATE_DIR/scripts/setup-mailchannels-dns.sh" "$DOMAIN" "$SECRETS_DIR" 2>&1 | tee /dev/stderr)"
+SENDER_DOMAIN="$(printf '%s\n' "$MC_OUTPUT" | sed -n 's/^sender_domain=//p' | tail -1)"
+if [[ -z "$SENDER_DOMAIN" ]]; then
+  echo "Error: setup-mailchannels-dns.sh did not report a sender_domain" >&2
+  exit 4
+fi
+SENDER_EMAIL="noreply@$SENDER_DOMAIN"
+echo "[0b/8] Sender resolved: $SENDER_EMAIL"
 
 # 1. Branch
 echo "[1/8] Creating cloudflare branch..."
@@ -247,9 +261,7 @@ fi
 # Drop stale lockfiles so npm picks up the changes
 rm -f bun.lock bun.lockb package-lock.json
 
-# 7. Generate DKIM + write DNS
-echo "[7/8] Generating DKIM and writing DNS records via Cloudflare API..."
-"$TEMPLATE_DIR/scripts/setup-mailchannels-dns.sh" "$DOMAIN" "$SECRETS_DIR"
+# 7. (MailChannels DNS already provisioned in step 0b)
 
 # 8. Render DEPLOY.md
 echo "[8/8] Rendering DEPLOY.md..."
