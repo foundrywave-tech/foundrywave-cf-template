@@ -49,11 +49,21 @@ git clone <lovable-repo-url> ~/lovable/<project>
 cd ~/lovable/<project>
 
 # Run the migration (creates `cloudflare` branch with all changes)
+# Default: Cloudflare project name = basename of repo path
 ~/lovable/foundrywave-cf-template/scripts/migrate-lovable.sh \
   ~/lovable/<project> \
   <domain> \
   <admin-email> \
   "<Site Name>"
+
+# Override the Cloudflare project name (e.g. for campaign sites that follow
+# a 2026-<office>-<lastname> convention while the repo keeps its Lovable name):
+~/lovable/foundrywave-cf-template/scripts/migrate-lovable.sh \
+  --project-name 2026-kdeed-thornton \
+  ~/lovable/eugeniathornton \
+  eugeniathornton.com \
+  genethornton@comcast.net \
+  "Eugenia Thornton 2026"
 
 # Eyeball the diff
 git diff cloudflare~1 cloudflare

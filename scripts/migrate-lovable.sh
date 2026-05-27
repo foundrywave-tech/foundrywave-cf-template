@@ -19,13 +19,69 @@
 #   MAILCHANNELS_ACCOUNT_ID     defaults to foundrywavestudio
 #
 # Usage:
-#   migrate-lovable.sh <repo-path> <domain> <admin-email> "[Site Name]"
+#   migrate-lovable.sh [--project-name <cf-project>] \
+#                      <repo-path> <domain> <admin-email> "<Site Name>"
 #
-# Example:
-#   migrate-lovable.sh ~/lovable/eugeniathornton eugeniathornton.com \
+# The Cloudflare Pages project name defaults to the basename of <repo-path>.
+# Override with --project-name when you want a different identifier — e.g.
+# campaign sites following the `2026-<office>-<lastname>` convention while
+# the GitHub repo keeps its Lovable-generated name.
+#
+# Example (default project name):
+#   migrate-lovable.sh ~/lovable/eugeniathornton eugeniathornton.com \\
 #     genethornton@comcast.net "Eugenia Thornton 2026"
+#   # → Cloudflare project: eugeniathornton
+#
+# Example (custom project name):
+#   migrate-lovable.sh --project-name 2026-kdeed-thornton \\
+#     ~/lovable/eugeniathornton eugeniathornton.com \\
+#     genethornton@comcast.net "Eugenia Thornton 2026"
+#   # → Cloudflare project: 2026-kdeed-thornton
 
 set -euo pipefail
+
+usage() {
+  cat >&2 <<EOF
+Usage: $0 [--project-name <cf-project>] <repo-path> <domain> <admin-email> "<Site Name>"
+
+  --project-name <name>   Cloudflare Pages project name. Defaults to basename
+                          of <repo-path>. Use this to give campaign sites
+                          their own naming convention (e.g. 2026-kdeed-thornton)
+                          while keeping the repo's original Lovable name.
+
+Example:
+  $0 --project-name 2026-kdeed-thornton ~/lovable/eugeniathornton \\
+     eugeniathornton.com genethornton@comcast.net "Eugenia Thornton 2026"
+EOF
+}
+
+PROJECT_NAME_OVERRIDE=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --project-name)
+      [[ $# -ge 2 ]] || { echo "Error: --project-name requires a value" >&2; usage; exit 2; }
+      PROJECT_NAME_OVERRIDE="$2"
+      shift 2
+      ;;
+    --project-name=*)
+      PROJECT_NAME_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      usage; exit 0
+      ;;
+    --)
+      shift; break
+      ;;
+    -*)
+      echo "Error: unknown flag $1" >&2; usage; exit 2
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
 
 REPO_PATH="${1:-}"
 DOMAIN="${2:-}"
@@ -33,26 +89,23 @@ ADMIN_EMAIL="${3:-}"
 SITE_NAME="${4:-}"
 
 if [[ -z "$REPO_PATH" || -z "$DOMAIN" || -z "$ADMIN_EMAIL" || -z "$SITE_NAME" ]]; then
-  cat >&2 <<EOF
-Usage: $0 <repo-path> <domain> <admin-email> "<Site Name>"
-
-Example:
-  $0 ~/lovable/eugeniathornton eugeniathornton.com \\
-     genethornton@comcast.net "Eugenia Thornton 2026"
-EOF
+  usage
   exit 2
 fi
 
 TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SECRETS_BASE="${SECRETS_BASE:-$HOME/lovable/secrets}"
-PROJECT_NAME=$(basename "$REPO_PATH")
-SECRETS_DIR="$SECRETS_BASE/$PROJECT_NAME"
+REPO_BASENAME=$(basename "$REPO_PATH")
+PROJECT_NAME="${PROJECT_NAME_OVERRIDE:-$REPO_BASENAME}"
+# Secrets dir is keyed by the GitHub repo name so it stays stable even if the
+# Cloudflare project gets renamed later.
+SECRETS_DIR="$SECRETS_BASE/$REPO_BASENAME"
 SENDER_DOMAIN="notify.$DOMAIN"
 SENDER_EMAIL="noreply@$SENDER_DOMAIN"
 SITE_URL="https://$DOMAIN"
 
 echo "============================================================"
-echo "  Project:        $PROJECT_NAME"
+echo "  CF project:     $PROJECT_NAME$([[ "$PROJECT_NAME" != "$REPO_BASENAME" ]] && echo "  (override; repo basename: $REPO_BASENAME)")"
 echo "  Repo:           $REPO_PATH"
 echo "  Domain:         $DOMAIN"
 echo "  Sender domain:  $SENDER_DOMAIN"
