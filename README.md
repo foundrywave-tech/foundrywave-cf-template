@@ -118,6 +118,92 @@ For each Lovable project in the foundrywave workspace:
 7. **Domain swap:** flip A records from Lovable to Pages
 8. **Pause** the Lovable project for 2 weeks before deletion
 
+## Known Lovable quirks to fix during migration
+
+Lovable's scaffolding produces a few non-fatal issues that show up in the
+Cloudflare Pages build log. None of them break a deploy, but they're worth
+fixing once during migration to keep build logs clean.
+
+### CSS `@import` ordering (spec violation)
+
+Lovable puts the Google Fonts `@import` *after* the `@tailwind` directives in
+`src/index.css`. The CSS spec requires `@import` to precede everything except
+`@charset` and empty `@layer`. The build still succeeds with a warning, but
+some browsers may ignore the font import.
+
+**Fix:** in `src/index.css`, move the `@import url('...fonts.googleapis...')`
+line above the three `@tailwind` directives:
+
+```css
+/* before */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@import url('https://fonts.googleapis.com/...');
+
+/* after */
+@import url('https://fonts.googleapis.com/...');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+```
+
+### `_redirects` SPA rule triggers an infinite-loop warning
+
+Pages serves `index.html` automatically for unmatched routes — you don't need
+a `/* /index.html 200` rule, and including it causes a build warning that
+Pages refuses to honor the rule anyway. The template's `_redirects` keeps
+only the `/api/*` rule, which is the one that actually matters.
+
+If you migrate an older project that still has the SPA fallback line, delete
+that line. Verify deep links still work (`curl -I https://<project>.pages.dev/any-route`
+should return 200 with `text/html`).
+
+### Asset sizes >500 KB
+
+Lovable embeds full-resolution campaign photos directly in `src/assets/`.
+The build log will flag any image larger than 500 KB and any JS chunk over
+500 KB. For campaign sites, the JS chunk is acceptable (React + framer-motion
++ recharts adds up), but **the hero/portrait images should be compressed**
+for LCP / mobile data:
+
+```bash
+# install once
+brew install pngquant jpegoptim
+
+# run from project root
+find src/assets public/images -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) \
+  -exec jpegoptim --max=82 --strip-all {} \;
+find src/assets public/images -type f -iname '*.png' \
+  -exec pngquant --quality=70-90 --force --output {} {} \;
+```
+
+Target: under 400 KB per hero image, under 200 KB for portraits.
+
+### npm audit vulnerabilities (mostly dev-only)
+
+`npm install` reports a handful of "moderate" and "high" CVEs. These come
+from transitive deps of `wrangler`, `vite`, and `miniflare` — all dev
+dependencies that don't ship to the runtime. Safe to ignore for production
+but worth running once:
+
+```bash
+npm audit              # review
+npm update wrangler vite   # bump majors when safe
+```
+
+Don't run `npm audit fix --force` — it'll often downgrade wrangler or vite
+across major versions and break the build.
+
+### Wrangler version drift between local + CI
+
+The Cloudflare Pages build runner uses whatever wrangler version is bundled
+with their build image (3.101.x at time of writing). Locally you may have
+3.114.x or higher. Both can build this project successfully; no action
+needed unless you hit a feature that requires a newer version. If so, pin
+wrangler in `devDependencies` and Pages will use that version instead of the
+default.
+
 ## Maintenance
 
 - DKIM keys live forever in `~/lovable/secrets/<project>/`. Mode 600. Never committed.

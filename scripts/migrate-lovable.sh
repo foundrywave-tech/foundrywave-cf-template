@@ -159,6 +159,27 @@ sed \
 echo "[5/8] Running codemod on src/..."
 node "$TEMPLATE_DIR/scripts/lovable-to-cf-codemod.mjs" "$REPO_PATH"
 
+# 5b. Lovable CSS quirk: @import must precede @tailwind directives.
+#     Detected via the Cloudflare Pages build warning. Auto-fix here.
+if [[ -f "$REPO_PATH/src/index.css" ]]; then
+  node -e "
+    const fs = require('fs');
+    const p = '$REPO_PATH/src/index.css';
+    const src = fs.readFileSync(p, 'utf8');
+    const importMatch = src.match(/@import\s+url\([^)]+\);/);
+    if (!importMatch) process.exit(0);
+    const importLine = importMatch[0];
+    const before = src.indexOf(importLine);
+    const tailwindStart = src.search(/@tailwind\s+\w+;/);
+    if (tailwindStart >= 0 && before > tailwindStart) {
+      const stripped = src.replace(importLine + (src.includes(importLine + '\n\n') ? '\n\n' : '\n'), '');
+      const fixed = importLine + '\n\n' + stripped.replace(/^\s*\n/, '');
+      fs.writeFileSync(p, fixed);
+      console.log('[css] moved @import above @tailwind directives');
+    }
+  "
+fi
+
 # 6. Update package.json
 echo "[6/8] Updating package.json (drop supabase, add wrangler deps)..."
 node -e "
