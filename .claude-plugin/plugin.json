@@ -1,0 +1,9 @@
+{
+  "name": "foundrywave-cf",
+  "description": "Migrate Lovable projects to Cloudflare Pages with MailChannels email, Google Sheets logging, optional GoHighLevel CRM sync, and a tuned-for-PSI build pipeline.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Foundrywave Tech",
+    "email": "chuckboyce@foundrywave.tech"
+  }
+}

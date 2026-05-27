@@ -1,6 +1,6 @@
 # foundrywave-cf-template
 
-Reusable Cloudflare Pages backend for migrating Lovable projects off Supabase. Drops into any existing Lovable repo and gives it:
+Reusable Cloudflare Pages backend + Claude Code plugin for migrating Lovable projects off Supabase. Drops into any existing Lovable repo and gives it:
 
 - **Cloudflare Pages** static hosting (no code change to the Vite + React frontend)
 - **Pages Functions** for `/api/contact` and `/api/volunteer` endpoints
@@ -37,6 +37,36 @@ scripts/
 wrangler.toml.template         # placeholders rendered per project
 DEPLOY.md.template             # per-project deploy walkthrough
 ```
+
+## Install as a Claude Code plugin
+
+This repo doubles as a Claude Code plugin (`foundrywave-cf`) that exposes five skills:
+
+| Skill | Triggers |
+|---|---|
+| `foundrywave-cf:migrate-project` | "migrate this lovable project to cloudflare", "convert lovable to pages" |
+| `foundrywave-cf:preflight-dns` | "is this domain on cloudflare", "verify dns" |
+| `foundrywave-cf:setup-mail-dns` | "set up mailchannels", "configure email dns" |
+| `foundrywave-cf:add-alt-domain` | "redirect domain X to Y", "alternate domain" |
+| `foundrywave-cf:perf-audit` | "audit psi", "run pagespeed", "fix lighthouse" |
+
+Install locally (one-time):
+
+```bash
+# Clone next to your other foundrywave repos
+git clone <repo-url> ~/lovable/foundrywave-cf-template
+
+# Register as a Claude Code plugin (path-based install)
+claude plugins install ~/lovable/foundrywave-cf-template
+```
+
+Once installed, any Claude Code session on your machine can invoke the skills by either:
+- The slash command form: `/foundrywave-cf:migrate-project`
+- Natural language matching the trigger phrases above (Claude auto-detects)
+
+Each skill knows how to invoke the bundled `scripts/*` files via `${CLAUDE_PLUGIN_ROOT}/scripts/...` so paths stay correct regardless of where the plugin is installed.
+
+The plugin composes — `migrate-project` calls `preflight-dns`, `setup-mail-dns`, and `perf-audit` as sub-steps of the full migration pipeline.
 
 ## Usage — migrate one Lovable project
 
