@@ -218,6 +218,65 @@ Cloudflare injects this header on preview URLs to prevent indexing. It
 auto-resolves the moment you add the custom domain. **Don't chase this
 audit on the preview URL** — it'll always fail there.
 
+### Canonical URL — apex vs www
+
+Lovable generates `<link rel="canonical" href="https://www.<domain>/" />` even
+though Pages's default custom-domain setup redirects `www` → apex (or vice
+versa). The canonical should match the URL that actually serves content.
+
+Fix per project (after deciding which form you want as canonical):
+
+```bash
+# Decide canonical form: apex (recommended) or www
+# Find every reference in the project
+grep -rn "www\.<domain>\|<domain>" index.html public/sitemap.xml src/
+
+# Sed-strip if going apex-canonical
+sed -i.bak 's|https://www\.<domain>|https://<domain>|g' \
+  index.html public/sitemap.xml
+```
+
+Touches `<link rel="canonical">`, `og:url`, `og:image` paths, `twitter:image`,
+all JSON-LD `@id`/`url` fields, and the sitemap.
+
+### Alternate domains (301 redirects, not duplicate hosts)
+
+Many campaigns own multiple domains pointing at the same site
+(`example.com`, `example.org`, `votefor-x.com`, etc.). Do NOT add them as
+custom domains on the Pages project — serving the same content from
+multiple hosts splits SEO equity across them.
+
+Instead, 301-redirect every alternate to the canonical at Cloudflare's edge.
+The template ships a helper that does all three pieces in one shot:
+
+```bash
+export CLOUDFLARE_API_TOKEN=...  # Zone:DNS:Edit + Zone:Single Redirects:Edit
+
+# Alt → Canonical
+~/lovable/foundrywave-cf-template/scripts/setup-alternate-domain.sh \
+  genethornton.biz eugeniathornton.com
+```
+
+What it does:
+
+1. Verifies the alt domain is a Cloudflare zone
+2. Deletes any old A records pointing at Lovable hosting (185.158.x.x)
+3. Adds proxied placeholder A records on apex + www pointing at
+   192.0.2.1 (RFC-5737 reserved IP) so requests reach Cloudflare's edge
+4. Replaces the zone's redirect ruleset with a single rule:
+   `(http.host eq "alt.tld") or (http.host eq "www.alt.tld")` →
+   301 `concat("https://canonical.tld", http.request.uri)`
+
+Verify:
+
+```bash
+curl -sI https://genethornton.biz/                # 301 → eugeniathornton.com/
+curl -sI https://www.genethornton.biz/thank-you?utm=1  # 301 with path + query
+```
+
+A single hop, no chains. Mail and other subdomains (MX/IMAP/SMTP records)
+are untouched — only apex and www get redirected.
+
 ### Mobile performance ceiling
 
 Mobile Performance plateaus around 74-78 for a SPA with framer-motion +
