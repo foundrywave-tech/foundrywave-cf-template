@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# migrate-lovable.sh — full per-project migration orchestrator.
+#
+# Given a path to a cloned Lovable repo and a domain, this script:
+#   0. Preflight: confirm domain is on Cloudflare DNS
+#   1. Branch the repo to `cloudflare`
+#   2. Strip supabase/ and src/integrations/supabase
+#   3. Copy template's functions/ + public/_redirects
+#   4. Render wrangler.toml from wrangler.toml.template with project values
+#   5. Run codemod on src/ to swap supabase calls for fetch
+#   6. Drop @supabase/supabase-js from package.json, add wrangler deps
+#   7. Generate DKIM + write MailChannels DNS records
+#   8. Render DEPLOY.md from template
+#
+# Does NOT push, deploy, or set secrets — that's a manual review step.
+#
+# Required env vars (or .env file in template root):
+#   CLOUDFLARE_API_TOKEN        Zone:DNS:Edit
+#   MAILCHANNELS_ACCOUNT_ID     defaults to foundrywavestudio
+#
+# Usage:
+#   migrate-lovable.sh <repo-path> <domain> <admin-email> "[Site Name]"
+#
+# Example:
+#   migrate-lovable.sh ~/lovable/eugeniathornton eugeniathornton.com \
+#     genethornton@comcast.net "Eugenia Thornton 2026"
+
+set -euo pipefail
+
+REPO_PATH="${1:-}"
+DOMAIN="${2:-}"
+ADMIN_EMAIL="${3:-}"
+SITE_NAME="${4:-}"
+
+if [[ -z "$REPO_PATH" || -z "$DOMAIN" || -z "$ADMIN_EMAIL" || -z "$SITE_NAME" ]]; then
+  cat >&2 <<EOF
+Usage: $0 <repo-path> <domain> <admin-email> "<Site Name>"
+
+Example:
+  $0 ~/lovable/eugeniathornton eugeniathornton.com \\
+     genethornton@comcast.net "Eugenia Thornton 2026"
+EOF
+  exit 2
+fi
+
+TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SECRETS_BASE="${SECRETS_BASE:-$HOME/lovable/secrets}"
+PROJECT_NAME=$(basename "$REPO_PATH")
+SECRETS_DIR="$SECRETS_BASE/$PROJECT_NAME"
+SENDER_DOMAIN="notify.$DOMAIN"
+SENDER_EMAIL="noreply@$SENDER_DOMAIN"
+SITE_URL="https://$DOMAIN"
+
+echo "============================================================"
+echo "  Project:        $PROJECT_NAME"
+echo "  Repo:           $REPO_PATH"
+echo "  Domain:         $DOMAIN"
+echo "  Sender domain:  $SENDER_DOMAIN"
+echo "  Admin email:    $ADMIN_EMAIL"
+echo "  Site name:      $SITE_NAME"
+echo "  Secrets dir:    $SECRETS_DIR"
+echo "============================================================"
+echo
+
+# 0. Preflight
+echo "[0/8] Preflight: checking DNS..."
+"$TEMPLATE_DIR/scripts/preflight-dns.sh" "$DOMAIN"
+
+# 1. Branch
+echo "[1/8] Creating cloudflare branch..."
+cd "$REPO_PATH"
+if git rev-parse --verify cloudflare >/dev/null 2>&1; then
+  git checkout cloudflare
+else
+  git checkout -b cloudflare
+fi
+
+# 2. Strip supabase
+echo "[2/8] Removing supabase artifacts..."
+git rm -rf supabase src/integrations 2>/dev/null || true
+[[ -f src/pages/Unsubscribe.tsx ]] && git rm src/pages/Unsubscribe.tsx
+# Try to remove the unsubscribe route line if it's still present
+if grep -q "Unsubscribe" src/App.tsx 2>/dev/null; then
+  echo "  ! src/App.tsx still references Unsubscribe — manual cleanup needed"
+fi
+
+# 3. Copy template functions + redirects
+echo "[3/8] Copying template functions and redirects..."
+mkdir -p functions
+cp -R "$TEMPLATE_DIR/functions/." functions/
+mkdir -p public
+cp "$TEMPLATE_DIR/public/_redirects" public/_redirects
+
+# 4. Render wrangler.toml from template
+echo "[4/8] Rendering wrangler.toml..."
+sed \
+  -e "s|{{PROJECT_NAME}}|$PROJECT_NAME|g" \
+  -e "s|{{SITE_NAME}}|$SITE_NAME|g" \
+  -e "s|{{SITE_URL}}|$SITE_URL|g" \
+  -e "s|{{SENDER_DOMAIN}}|$SENDER_DOMAIN|g" \
+  -e "s|{{SENDER_EMAIL}}|$SENDER_EMAIL|g" \
+  -e "s|{{ADMIN_EMAIL}}|$ADMIN_EMAIL|g" \
+  "$TEMPLATE_DIR/wrangler.toml.template" > wrangler.toml
+
+# 5. Run codemod
+echo "[5/8] Running codemod on src/..."
+node "$TEMPLATE_DIR/scripts/lovable-to-cf-codemod.mjs" "$REPO_PATH"
+
+# 6. Update package.json
+echo "[6/8] Updating package.json (drop supabase, add wrangler deps)..."
+node -e "
+  const fs = require('fs');
+  const path = '$REPO_PATH/package.json';
+  const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
+  if (pkg.dependencies && pkg.dependencies['@supabase/supabase-js']) delete pkg.dependencies['@supabase/supabase-js'];
+  pkg.devDependencies = pkg.devDependencies || {};
+  pkg.devDependencies['wrangler'] = pkg.devDependencies['wrangler'] || '^3.90.0';
+  pkg.devDependencies['@cloudflare/workers-types'] = pkg.devDependencies['@cloudflare/workers-types'] || '^4.20250520.0';
+  fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
+"
+# Drop stale lockfiles so npm picks up the changes
+rm -f bun.lock bun.lockb package-lock.json
+
+# 7. Generate DKIM + write DNS
+echo "[7/8] Generating DKIM and writing DNS records via Cloudflare API..."
+"$TEMPLATE_DIR/scripts/setup-mailchannels-dns.sh" "$DOMAIN" "$SECRETS_DIR"
+
+# 8. Render DEPLOY.md
+echo "[8/8] Rendering DEPLOY.md..."
+PUB_KEY=$(openssl rsa -in "$SECRETS_DIR/dkim_private.pem" -pubout 2>/dev/null \
+  | grep -v "^-----" | tr -d '\n')
+
+sed \
+  -e "s|{{PROJECT_NAME}}|$PROJECT_NAME|g" \
+  -e "s|{{SITE_NAME}}|$SITE_NAME|g" \
+  -e "s|{{SITE_URL}}|$SITE_URL|g" \
+  -e "s|{{DOMAIN}}|$DOMAIN|g" \
+  -e "s|{{SENDER_DOMAIN}}|$SENDER_DOMAIN|g" \
+  -e "s|{{SENDER_EMAIL}}|$SENDER_EMAIL|g" \
+  -e "s|{{ADMIN_EMAIL}}|$ADMIN_EMAIL|g" \
+  -e "s|{{DKIM_PUBLIC_KEY}}|$PUB_KEY|g" \
+  -e "s|{{SECRETS_DIR}}|$SECRETS_DIR|g" \
+  "$TEMPLATE_DIR/DEPLOY.md.template" > DEPLOY.md
+
+cat <<EOF
+
+============================================================
+  Migration done for $PROJECT_NAME
+============================================================
+
+Manual review:
+  • Read DEPLOY.md in $REPO_PATH
+  • Eyeball codemod changes:  cd $REPO_PATH && git diff
+  • npm install && npm run build  (to verify)
+  • Set Pages secrets (see DEPLOY.md section 3)
+  • Create Pages project, push branch, deploy
+
+DKIM private key is at:
+  $SECRETS_DIR/dkim_private.pem
+EOF

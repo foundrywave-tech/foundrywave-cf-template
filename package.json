@@ -1,0 +1,14 @@
+{
+  "name": "foundrywave-cf-template",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare Pages backend template for migrating Lovable projects off Supabase.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p functions/tsconfig.json",
+    "test:codemod": "node scripts/lovable-to-cf-codemod.mjs examples/sample-lovable-project"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250520.0",
+    "typescript": "^5.8.3"
+  }
+}
