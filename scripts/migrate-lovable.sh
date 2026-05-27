@@ -156,12 +156,12 @@ cp "$TEMPLATE_DIR/src/components/ui/optimized-image.tsx" src/components/ui/optim
 # 4. Render wrangler.toml from template
 echo "[4/8] Rendering wrangler.toml..."
 sed \
-  -e "s|{{PROJECT_NAME}}|$PROJECT_NAME|g" \
-  -e "s|{{SITE_NAME}}|$SITE_NAME|g" \
-  -e "s|{{SITE_URL}}|$SITE_URL|g" \
-  -e "s|{{SENDER_DOMAIN}}|$SENDER_DOMAIN|g" \
-  -e "s|{{SENDER_EMAIL}}|$SENDER_EMAIL|g" \
-  -e "s|{{ADMIN_EMAIL}}|$ADMIN_EMAIL|g" \
+  -e $'s\x01{{PROJECT_NAME}}\x01'"$PROJECT_NAME"$'\x01g' \
+  -e $'s\x01{{SITE_NAME}}\x01'"$SITE_NAME"$'\x01g' \
+  -e $'s\x01{{SITE_URL}}\x01'"$SITE_URL"$'\x01g' \
+  -e $'s\x01{{SENDER_DOMAIN}}\x01'"$SENDER_DOMAIN"$'\x01g' \
+  -e $'s\x01{{SENDER_EMAIL}}\x01'"$SENDER_EMAIL"$'\x01g' \
+  -e $'s\x01{{ADMIN_EMAIL}}\x01'"$ADMIN_EMAIL"$'\x01g' \
   "$TEMPLATE_DIR/wrangler.toml.template" > wrangler.toml
 
 # 5. Run codemod
@@ -257,15 +257,15 @@ PUB_KEY=$(openssl rsa -in "$SECRETS_DIR/dkim_private.pem" -pubout 2>/dev/null \
   | grep -v "^-----" | tr -d '\n')
 
 sed \
-  -e "s|{{PROJECT_NAME}}|$PROJECT_NAME|g" \
-  -e "s|{{SITE_NAME}}|$SITE_NAME|g" \
-  -e "s|{{SITE_URL}}|$SITE_URL|g" \
-  -e "s|{{DOMAIN}}|$DOMAIN|g" \
-  -e "s|{{SENDER_DOMAIN}}|$SENDER_DOMAIN|g" \
-  -e "s|{{SENDER_EMAIL}}|$SENDER_EMAIL|g" \
-  -e "s|{{ADMIN_EMAIL}}|$ADMIN_EMAIL|g" \
-  -e "s|{{DKIM_PUBLIC_KEY}}|$PUB_KEY|g" \
-  -e "s|{{SECRETS_DIR}}|$SECRETS_DIR|g" \
+  -e $'s\x01{{PROJECT_NAME}}\x01'"$PROJECT_NAME"$'\x01g' \
+  -e $'s\x01{{SITE_NAME}}\x01'"$SITE_NAME"$'\x01g' \
+  -e $'s\x01{{SITE_URL}}\x01'"$SITE_URL"$'\x01g' \
+  -e $'s\x01{{DOMAIN}}\x01'"$DOMAIN"$'\x01g' \
+  -e $'s\x01{{SENDER_DOMAIN}}\x01'"$SENDER_DOMAIN"$'\x01g' \
+  -e $'s\x01{{SENDER_EMAIL}}\x01'"$SENDER_EMAIL"$'\x01g' \
+  -e $'s\x01{{ADMIN_EMAIL}}\x01'"$ADMIN_EMAIL"$'\x01g' \
+  -e $'s\x01{{DKIM_PUBLIC_KEY}}\x01'"$PUB_KEY"$'\x01g' \
+  -e $'s\x01{{SECRETS_DIR}}\x01'"$SECRETS_DIR"$'\x01g' \
   "$TEMPLATE_DIR/DEPLOY.md.template" > DEPLOY.md
 
 cat <<EOF
