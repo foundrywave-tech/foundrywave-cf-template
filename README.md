@@ -50,19 +50,25 @@ This repo doubles as a Claude Code plugin (`foundrywave-cf`) that exposes five s
 | `foundrywave-cf:add-alt-domain` | "redirect domain X to Y", "alternate domain" |
 | `foundrywave-cf:perf-audit` | "audit psi", "run pagespeed", "fix lighthouse" |
 
-Install locally (one-time):
+Install (one-time, from inside the Claude Code REPL):
 
-```bash
-# Clone next to your other foundrywave repos
-git clone <repo-url> ~/lovable/foundrywave-cf-template
-
-# Register as a Claude Code plugin (path-based install)
-claude plugins install ~/lovable/foundrywave-cf-template
+```
+/plugin marketplace add foundrywave-tech/foundrywave-cf-template
+/plugin install foundrywave-cf@foundrywave-cf-template
 ```
 
+(Claude Code v2.2 or later required. If `claude --version` is older, update first: `npm install -g @anthropic-ai/claude-code`.)
+
 Once installed, any Claude Code session on your machine can invoke the skills by either:
-- The slash command form: `/foundrywave-cf:migrate-project`
 - Natural language matching the trigger phrases above (Claude auto-detects)
+- The skill name explicitly (e.g. "use foundrywave-cf:perf-audit on eugeniathornton.com")
+
+To update later when the template repo gets new commits:
+
+```
+/plugin marketplace update foundrywave-cf-template
+/plugin install foundrywave-cf@foundrywave-cf-template
+```
 
 Each skill knows how to invoke the bundled `scripts/*` files via `${CLAUDE_PLUGIN_ROOT}/scripts/...` so paths stay correct regardless of where the plugin is installed.
 

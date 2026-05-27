@@ -1,0 +1,17 @@
+{
+  "name": "foundrywave-cf-template",
+  "owner": {
+    "name": "Foundrywave Tech",
+    "email": "chuckboyce@foundrywave.tech",
+    "url": "https://github.com/foundrywave-tech"
+  },
+  "plugins": [
+    {
+      "name": "foundrywave-cf",
+      "source": "./",
+      "description": "Migrate Lovable projects to Cloudflare Pages with MailChannels email, Google Sheets logging, optional GoHighLevel CRM sync, and a tuned-for-PSI build pipeline. Provides 5 skills: migrate-project, preflight-dns, setup-mail-dns, add-alt-domain, perf-audit.",
+      "version": "1.0.0",
+      "homepage": "https://github.com/foundrywave-tech/foundrywave-cf-template"
+    }
+  ]
+}
