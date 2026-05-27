@@ -100,6 +100,23 @@ In Pages dashboard → {{PROJECT_NAME}} → Custom domains:
 
 Within a few minutes, https://{{DOMAIN}} should serve from Pages.
 
+## Secret rotation gotcha
+
+When rotating a secret (e.g. `MAILCHANNELS_API_KEY`) **via the Cloudflare
+dashboard UI**, the running deployment will *not* automatically pick up the
+new value — the binding gets rewired and only fresh deployments read the new
+secret. After any dashboard-based secret update, trigger a redeploy:
+
+```bash
+wrangler pages deploy dist --project-name {{PROJECT_NAME}} --branch cloudflare
+# or push an empty commit if Git auto-deploy is wired up:
+git commit --allow-empty -m "redeploy for rotated secret" && git push
+```
+
+CLI-based updates via `wrangler pages secret put` usually propagate to the
+existing deployment without a redeploy. Adding a brand-new secret (one that
+wasn't bound before) always requires a redeploy via either path.
+
 ## 8. Cleanup (after 2 weeks of clean traffic)
 
 - Pause the Lovable project (keep as fallback)
