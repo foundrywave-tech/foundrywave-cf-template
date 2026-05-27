@@ -41,7 +41,11 @@ DEPLOY.md.template             # per-project deploy walkthrough
 ## Usage — migrate one Lovable project
 
 ```bash
-export CLOUDFLARE_API_TOKEN=...        # Zone:DNS:Edit
+# CLOUDFLARE_API_TOKEN scopes used across the playbook:
+#   Zone → DNS → Edit              (migrate-lovable.sh, setup-mailchannels-dns.sh)
+#   Zone → Single Redirects → Edit (setup-alternate-domain.sh)
+# Apply to "All zones" or scope per-zone — the scripts auto-resolve zone IDs.
+export CLOUDFLARE_API_TOKEN=...
 export MAILCHANNELS_ACCOUNT_ID=foundrywavestudio   # default
 
 # Clone the Lovable repo if you haven't already
