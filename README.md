@@ -118,6 +118,113 @@ For each Lovable project in the foundrywave workspace:
 7. **Domain swap:** flip A records from Lovable to Pages
 8. **Pause** the Lovable project for 2 weeks before deletion
 
+## PSI performance pass
+
+Lovable's default build hits ~67/52 mobile/desktop in Lighthouse. Following
+this checklist gets a typical campaign site to **~74 / ~99**. Every item maps
+to a specific Lighthouse audit, so re-running PSI after each batch shows
+exactly what moved.
+
+### Image delivery (audits: `image-delivery-insight`, `lcp-discovery-insight`)
+
+Lovable embeds full-resolution photos directly. A 1.6 MB hero rendered into
+a 320 px slot is normal — and is usually the LCP element with a 14 s mobile
+score. The template ships:
+
+- `scripts/optimize-images.mjs` — sharp-based pre-build script. Reads from
+  `src/assets/`, writes WebP + JPEG at 1x and 2x display widths into
+  `public/optimized/`. Wired via `prebuild` npm script (so `npm run build`
+  runs it automatically).
+- `src/components/ui/optimized-image.tsx` — `<picture>` wrapper that takes
+  four imports (webp1x, webp2x, jpg1x, jpg2x) + explicit width/height.
+  Pass `priority={true}` for the LCP element to disable lazy loading and
+  set `fetchpriority="high"`.
+
+Per project:
+
+1. Edit `scripts/optimize-images.mjs` and update the `MANIFEST` array to list
+   each source image + its largest display width in the layout.
+2. Run `npm run optimize-images` once to generate variants.
+3. Replace each `<img src={importedAsset}>` with `<OptimizedImage>` and the
+   matching `/optimized/<name>-<width>.{webp,jpg}` paths.
+4. Add `<link rel="preload" as="image" imagesrcset=...>` to `index.html` for
+   the LCP image (typically the hero portrait).
+
+### LCP render delay from framer-motion (audit: `lcp-breakdown-insight`)
+
+Lovable wraps hero portraits in `<motion.div initial={{ opacity: 0 }}>`. This
+literally hides the LCP element until JS animates it in — adding ~2 seconds
+of "element render delay" on top of the load time.
+
+Fix: remove the framer-motion wrapper from the container holding the LCP
+image (typically `Hero.tsx`). Keep entrance animations on non-LCP elements —
+they're fine for stuff that doesn't affect LCP timing.
+
+### Render-blocking Google Fonts (audit: `render-blocking-insight`)
+
+Lovable loads fonts via `@import url('...')` at the top of `src/index.css`.
+This makes the CSS bundle render-blocking for ~750 ms on mobile.
+
+Fix: move the font load to `index.html` as an async preload, and remove the
+`@import` from CSS:
+
+```html
+<link rel="preload" as="style"
+  href="https://fonts.googleapis.com/css2?family=..."
+  onload="this.onload=null;this.rel='stylesheet'"
+/>
+<noscript>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=..." />
+</noscript>
+```
+
+### Unused JavaScript (audit: `unused-javascript`)
+
+Lovable scaffolds `src/components/ui/chart.tsx` (a shadcn wrapper around
+recharts) even when nothing uses it — ~72 KiB of dead code. The codemod
+should grep for `from "@/components/ui/chart"` usages; if zero, delete
+`chart.tsx` and remove `recharts` from `package.json`.
+
+The template also adds manualChunks in `vite.config.ts` so react /
+framer-motion / app code split into separate bundles, letting the browser
+prioritize the smaller initial JS while motion loads in parallel.
+
+### Cache headers (audit: `cache-insight`)
+
+The template's `public/_headers` sets `Cache-Control: immutable, max-age=
+31536000` on `/assets/*` (Vite-hashed) and `/optimized/*` (stable names),
+and short `must-revalidate` on HTML so deploys propagate immediately.
+
+### Source maps (audit: `valid-source-maps`)
+
+`build.sourcemap = true` in `vite.config.ts`. Source maps are uploaded with
+the bundle so Lighthouse can do deeper analysis and devtools can debug
+production issues. Browsers only fetch them when devtools is open, so they
+don't affect runtime performance.
+
+### Link text (audit: `link-text`)
+
+Lovable often generates "Learn More" or "Click here" link text — fails the
+SEO link-text audit. Find and rename to descriptive phrases. Easy `grep`
+during review:
+
+```bash
+grep -rn "Learn More\|Click here\|Read more" src/components/
+```
+
+### `x-robots-tag: noindex` on `*.pages.dev` (audit: `is-crawlable`)
+
+Cloudflare injects this header on preview URLs to prevent indexing. It
+auto-resolves the moment you add the custom domain. **Don't chase this
+audit on the preview URL** — it'll always fail there.
+
+### Mobile performance ceiling
+
+Mobile Performance plateaus around 74-78 for a SPA with framer-motion +
+multiple radix UI primitives, on Lighthouse's 4x-throttled mobile profile.
+Past this point, further gains require SSR (TanStack Start, Next.js) or
+dropping framer-motion entirely. Not worth it for static campaign sites.
+
 ## Known Lovable quirks to fix during migration
 
 Lovable's scaffolding produces a few non-fatal issues that show up in the

@@ -138,11 +138,20 @@ if grep -q "Unsubscribe" src/App.tsx 2>/dev/null; then
 fi
 
 # 3. Copy template functions + redirects
-echo "[3/8] Copying template functions and redirects..."
+echo "[3/8] Copying template functions, redirects, headers, perf assets..."
 mkdir -p functions
 cp -R "$TEMPLATE_DIR/functions/." functions/
 mkdir -p public
 cp "$TEMPLATE_DIR/public/_redirects" public/_redirects
+cp "$TEMPLATE_DIR/public/_headers" public/_headers
+
+# Image-optimization pipeline (PSI: image-delivery-insight, lcp-discovery-insight)
+mkdir -p scripts
+cp "$TEMPLATE_DIR/scripts/optimize-images.mjs" scripts/optimize-images.mjs
+
+# OptimizedImage React component (PSI: unsized-images, image-delivery-insight)
+mkdir -p src/components/ui
+cp "$TEMPLATE_DIR/src/components/ui/optimized-image.tsx" src/components/ui/optimized-image.tsx
 
 # 4. Render wrangler.toml from template
 echo "[4/8] Rendering wrangler.toml..."
@@ -180,18 +189,61 @@ if [[ -f "$REPO_PATH/src/index.css" ]]; then
   "
 fi
 
-# 6. Update package.json
-echo "[6/8] Updating package.json (drop supabase, add wrangler deps)..."
+# 6. Update package.json (deps + scripts)
+echo "[6/8] Updating package.json (drop supabase, add wrangler/sharp deps, wire perf scripts)..."
 node -e "
   const fs = require('fs');
   const path = '$REPO_PATH/package.json';
   const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
+
+  // Drop Supabase
   if (pkg.dependencies && pkg.dependencies['@supabase/supabase-js']) delete pkg.dependencies['@supabase/supabase-js'];
+  // Drop unused recharts if no consumer (PSI: unused-javascript). Manual fallback if grep would be needed.
+  // Conservatively leave recharts in place unless a future codemod step removes the chart wrapper.
+
+  // Cloudflare + perf devDeps
   pkg.devDependencies = pkg.devDependencies || {};
   pkg.devDependencies['wrangler'] = pkg.devDependencies['wrangler'] || '^3.90.0';
   pkg.devDependencies['@cloudflare/workers-types'] = pkg.devDependencies['@cloudflare/workers-types'] || '^4.20250520.0';
+  pkg.devDependencies['sharp'] = pkg.devDependencies['sharp'] || '^0.33.0';
+
+  // Wire optimize-images into the build (PSI: image-delivery-insight)
+  pkg.scripts = pkg.scripts || {};
+  if (!pkg.scripts.prebuild) pkg.scripts.prebuild = 'node scripts/optimize-images.mjs';
+  if (!pkg.scripts['optimize-images']) pkg.scripts['optimize-images'] = 'node scripts/optimize-images.mjs';
+
   fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
 "
+
+# vite.config.ts: enable sourcemaps + manual chunks (PSI: valid-source-maps, unused-javascript)
+if [[ -f "$REPO_PATH/vite.config.ts" ]] && ! grep -q "sourcemap: true" "$REPO_PATH/vite.config.ts"; then
+  node -e "
+    const fs = require('fs');
+    const p = '$REPO_PATH/vite.config.ts';
+    let src = fs.readFileSync(p, 'utf8');
+    // Insert a build block before the closing }))
+    const buildBlock = \`  build: {
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          motion: ['framer-motion'],
+        },
+      },
+    },
+  },
+\`;
+    // Find the last '}));' to insert before
+    const insertPoint = src.lastIndexOf('}));');
+    if (insertPoint > -1) {
+      src = src.slice(0, insertPoint) + buildBlock + src.slice(insertPoint);
+      fs.writeFileSync(p, src);
+      console.log('[vite] inserted sourcemap + manualChunks build config');
+    }
+  "
+fi
+
 # Drop stale lockfiles so npm picks up the changes
 rm -f bun.lock bun.lockb package-lock.json
 

@@ -1,0 +1,32 @@
+# Vite-hashed asset bundles never change — cache forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Pre-built optimized images (public/optimized/). Stable URLs, so cache long.
+# To invalidate, bump the filename in scripts/optimize-images.mjs.
+/optimized/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Editorial images under /images/* — rarely changed. 1 day.
+/images/*
+  Cache-Control: public, max-age=86400
+
+# Favicons — long cache (stable names across releases).
+/favicon.ico
+  Cache-Control: public, max-age=2592000
+/favicon-16x16.png
+  Cache-Control: public, max-age=2592000
+/favicon-32x32.png
+  Cache-Control: public, max-age=2592000
+/apple-touch-icon.png
+  Cache-Control: public, max-age=2592000
+
+# robots.txt, sitemap.xml — refresh daily.
+/robots.txt
+  Cache-Control: public, max-age=86400
+/sitemap.xml
+  Cache-Control: public, max-age=86400
+
+# HTML must re-validate so deploys propagate immediately.
+/*
+  Cache-Control: public, max-age=0, must-revalidate
