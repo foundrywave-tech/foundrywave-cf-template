@@ -412,7 +412,7 @@ default.
 
 ## Maintenance
 
-- DKIM keys live forever in `~/lovable/secrets/<project>/`. Mode 600. Never committed.
+- DKIM keys live forever in `~/foundrywave-cf/secrets/<project>/`. Mode 600. Never committed.
 - MailChannels API keys are per-project; rotate any key that's ever been shared
 - Service account JSON: one shared across foundrywave-tech projects; Sheet ACLs control access
 - GHL PITs are per-location; rotate via GHL admin if compromised

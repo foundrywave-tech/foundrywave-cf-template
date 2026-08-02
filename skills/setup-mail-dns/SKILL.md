@@ -27,7 +27,7 @@ If any are missing, surface specific remediation rather than attempting partial 
 ## Steps
 
 1. Ask the user for the project's domain (e.g. `example.com`). The script automatically targets the `notify.example.com` subdomain.
-2. Choose a secrets output directory — convention is `~/lovable/secrets/<project-name>/`.
+2. Choose a secrets output directory — convention is `~/foundrywave-cf/secrets/<project-name>/`.
 3. **First handle any existing NS delegation on `notify.<domain>`.** If the subdomain is delegated to Lovable (`ns3.lovable.cloud`, `ns4.lovable.cloud`), the script will detect and remove those records — NS delegation overrides TXT records, so MailChannels DNS won't work until that's gone.
 4. Run:
    ```bash

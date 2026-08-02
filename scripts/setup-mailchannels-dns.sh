@@ -17,7 +17,7 @@
 #   - MAILCHANNELS_ACCOUNT_ID (defaults to foundrywavestudio)
 #
 # Usage: ./setup-mailchannels-dns.sh <domain> <output-dir>
-# Example: ./setup-mailchannels-dns.sh eugeniathornton.com ~/lovable/secrets/eugeniathornton
+# Example: ./setup-mailchannels-dns.sh eugeniathornton.com ~/foundrywave-cf/secrets/eugeniathornton
 #
 # Output: the final line is `sender_domain=<chosen-domain>` so callers can parse it.
 
@@ -30,7 +30,7 @@ SELECTOR="mailchannels"
 
 if [[ -z "$DOMAIN" || -z "$OUTDIR" ]]; then
   echo "Usage: $0 <domain> <output-dir>" >&2
-  echo "Example: $0 eugeniathornton.com ~/lovable/secrets/eugeniathornton" >&2
+  echo "Example: $0 eugeniathornton.com ~/foundrywave-cf/secrets/eugeniathornton" >&2
   exit 2
 fi
 

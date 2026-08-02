@@ -5,9 +5,11 @@ dist/
 *.log
 
 # DKIM keys, service account JSON, anything sensitive should NEVER live here.
-# Secrets always go in ~/lovable/secrets/<project>/ outside the repo.
+# Secrets always go in ~/foundrywave-cf/secrets/<project>/ outside the repo.
 *.pem
 *.key
 .env
 .env.local
 .env.*.local
+
+.DS_Store

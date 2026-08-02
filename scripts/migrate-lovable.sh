@@ -94,7 +94,7 @@ if [[ -z "$REPO_PATH" || -z "$DOMAIN" || -z "$ADMIN_EMAIL" || -z "$SITE_NAME" ]]
 fi
 
 TEMPLATE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-SECRETS_BASE="${SECRETS_BASE:-$HOME/lovable/secrets}"
+SECRETS_BASE="${SECRETS_BASE:-$HOME/foundrywave-cf/secrets}"
 REPO_BASENAME=$(basename "$REPO_PATH")
 PROJECT_NAME="${PROJECT_NAME_OVERRIDE:-$REPO_BASENAME}"
 # Secrets dir is keyed by the GitHub repo name so it stays stable even if the

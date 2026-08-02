@@ -107,7 +107,7 @@ Push the 5 required secrets + optional ones, **using `printf` to avoid trailing-
 
 ```bash
 printf '%s' "$MAILCHANNELS_API_KEY" | wrangler pages secret put MAILCHANNELS_API_KEY --project-name <project>
-cat ~/lovable/secrets/<project>/dkim_private.pem | wrangler pages secret put DKIM_PRIVATE_KEY --project-name <project>
+cat ~/foundrywave-cf/secrets/<project>/dkim_private.pem | wrangler pages secret put DKIM_PRIVATE_KEY --project-name <project>
 # Optional: Sheets
 cat <service-account.json> | wrangler pages secret put GOOGLE_SERVICE_ACCOUNT_JSON --project-name <project>
 printf '%s' "$SHEET_ID" | wrangler pages secret put SHEET_ID_CONTACT --project-name <project>
