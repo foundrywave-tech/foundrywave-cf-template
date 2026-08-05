@@ -5,7 +5,8 @@
   "description": "Cloudflare Pages backend template for migrating Lovable projects off Supabase.",
   "scripts": {
     "typecheck": "tsc --noEmit -p functions/tsconfig.json",
-    "test:codemod": "node scripts/lovable-to-cf-codemod.mjs examples/sample-lovable-project"
+    "test:codemod": "node scripts/lovable-to-cf-codemod.mjs examples/sample-lovable-project",
+    "extract-routes": "node scripts/extract-routes.mjs functions/_lib/routes.generated.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250520.0",
